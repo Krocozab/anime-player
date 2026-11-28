@@ -6,8 +6,8 @@
 
 Последняя версия: **[Releases → latest](https://github.com/Krocozab/anime-player/releases/latest)**
 
-Прямая ссылка на APK v1.8:
-<https://github.com/Krocozab/anime-player/releases/latest/download/anime-player-1.8.apk>
+Прямая ссылка на APK v1.9:
+<https://github.com/Krocozab/anime-player/releases/latest/download/anime-player-1.9.apk>
 
 ## Установка
 
@@ -40,6 +40,7 @@ gradle assembleDebug
 
 ## Версия
 
+- 1.9 — плей строго по центру, «Пропуск» прижат к правому краю, «Блок» переехал вверх слева от «⋮».
 - 1.8 — «Список серий» убран с нижней панели (доступен в «⋮»), «Пропуск» и «Блок» стоят справа от плей.
 - 1.7 — плейлист и позиция сохраняются между запусками, продолжение с последней минуты, меню «⋮».
 - 1.6 — двойной тап по левому/правому краю: перемотка ∓10 секунд.
