@@ -6,8 +6,8 @@
 
 Последняя версия: **[Releases → latest](https://github.com/Krocozab/anime-player/releases/latest)**
 
-Прямая ссылка на APK v2.0:
-<https://github.com/Krocozab/anime-player/releases/latest/download/anime-player-2.0.apk>
+Прямая ссылка на APK v2.1:
+<https://github.com/Krocozab/anime-player/releases/latest/download/anime-player-2.1.apk>
 
 ## Установка
 
@@ -41,6 +41,7 @@ gradle assembleDebug
 
 ## Версия
 
+- 2.1 — красивое выпадающее меню «⋮»: тёмная карточка, иконки, подсветка строк, галочка зеркала.
 - 2.0 — зеркало картинки (пункт «Зеркало» в «⋮»), плеер переведён на TextureView + MediaPlayer.
 - 1.9 — плей строго по центру, «Пропуск» прижат к правому краю, «Блок» переехал вверх слева от «⋮».
 - 1.8 — «Список серий» убран с нижней панели (доступен в «⋮»), «Пропуск» и «Блок» стоят справа от плей.
