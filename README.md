@@ -6,8 +6,8 @@
 
 Последняя версия: **[Releases → latest](https://github.com/Krocozab/anime-player/releases/latest)**
 
-Прямая ссылка на APK v2.4:
-<https://github.com/Krocozab/anime-player/releases/latest/download/anime-player-2.4.apk>
+Прямая ссылка на APK v2.5:
+<https://github.com/Krocozab/anime-player/releases/latest/download/anime-player-2.5.apk>
 
 ## Установка
 
@@ -41,6 +41,7 @@ gradle assembleDebug
 
 ## Версия
 
+- 2.5 — Play/пауза и переключение серий (`<` `>`) вынесены в центр экрана, сикбар и «Пропуск» остаются внизу.
 - 2.4 — при переключении серий (вперёд/назад, список, автопереход) новая серия начинается с начала.
 - 2.3 — «Добавить серии»: отдельный пункт меню, дополняет плейлист без переключения текущей серии.
 - 2.2 — красивый список серий: нижняя панель с группировкой по папкам, сворачиваемые папки, подсветка текущей серии.
