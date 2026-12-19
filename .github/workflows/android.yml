@@ -19,6 +19,10 @@ jobs:
           java-version: '17'
 
       - uses: android-actions/setup-android@v3
+        with:
+          # Пакет 'tools' больше не существует в SDK-репозитории (он ставится по умолчанию
+          # и валит setup-android), поэтому просим только platform-tools.
+          packages: 'platform-tools'
 
       - name: Build, test & lint
         run: |
