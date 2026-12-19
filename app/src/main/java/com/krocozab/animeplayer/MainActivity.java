@@ -54,8 +54,6 @@ import org.json.JSONObject;
 
 public class MainActivity extends Activity {
 
-    private static final int REQ_PICK_ONE = 1;
-    private static final int REQ_PICK_EPISODES = 2;
     private static final int REQ_ADD_EPISODES = 3;
     private static final int SKIP_OP_MS = 85_000;   // длина типичного оппенинга аниме
     private static final int HIDE_DELAY_MS = 2_000; // экран пустой через 2 сек
@@ -737,8 +735,6 @@ public class MainActivity extends Activity {
                 });
             }
 
-            bindRow(dialog, R.id.rowOne, () -> pick(false));
-            bindRow(dialog, R.id.rowEpisodes, () -> pick(true));
             bindRow(dialog, R.id.rowList, this::showEpisodeMenu);
             bindRow(dialog, R.id.rowAddEpisodes, this::pickAddEpisodes);
             bindRow(dialog, R.id.rowMirror, () -> {
@@ -874,27 +870,22 @@ public class MainActivity extends Activity {
         return label;
     }
 
-    private void pick(boolean multiple) {
-        launchPicker(multiple ? REQ_PICK_EPISODES : REQ_PICK_ONE, multiple);
-    }
-
-    /** Добавить серии в текущий плейлист, не переключая воспроизведение. */
     private void pickAddEpisodes() {
-        launchPicker(REQ_ADD_EPISODES, true);
+        launchPicker();
     }
 
-    private void launchPicker(int requestCode, boolean multiple) {
+    private void launchPicker() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("video/*");
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-        if (multiple) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         try {
-            startActivityForResult(i, requestCode);
+            startActivityForResult(i, REQ_ADD_EPISODES);
         } catch (Exception e) {
             // GET_CONTENT не даёт persistable-разрешений, поэтому после него плейлист не сохранить.
             log("launchPicker", e);
-            toast("Нет приложения для выбора видео");
+            toast(getString(R.string.no_picker));
         }
     }
 
@@ -922,13 +913,8 @@ public class MainActivity extends Activity {
             // Имена и папки читаем в фоне: ContentResolver у облачных/сетевых провайдеров
             // может отвечать заметно дольше кадра.
             loadEntriesAsync(picked, (names, folders) -> {
-                if (requestCode == REQ_ADD_EPISODES) {
-                    appendPicked(picked, names, folders);
-                    return;
-                }
                 if (picked.size() > 1) sortEntries(picked, names, folders);
-                replacePlaylist(picked, names, folders);
-                playAt(0, 0);
+                appendPicked(picked, names, folders);
             });
         } catch (Exception e) { log("onActivityResult", e); }
     }
@@ -966,15 +952,24 @@ public class MainActivity extends Activity {
         currentIndex = -1;
     }
 
-    /** Добавить серии в плейлист (с общим порядком по имени), не трогая текущую серию. */
+    /**
+     * Добавить серии в плейлист (с общим порядком по имени), не трогая текущую серию.
+     * Если плейлист был пуст — запускает воспроизведение с первой серии.
+     */
     private void appendPicked(List<Uri> add, List<String> addNames, List<String> addFolders) {
         try {
-            String currentUri = (currentIndex >= 0 && currentIndex < playlist.size() && playlist.get(currentIndex) != null)
+            boolean startPlayback = playlist.isEmpty() || currentIndex < 0 || currentIndex >= playlist.size();
+            String currentUri = (!startPlayback && playlist.get(currentIndex) != null)
                     ? playlist.get(currentIndex).toString() : null;
             playlist.addAll(add);
             playlistNames.addAll(addNames);
             playlistFolders.addAll(addFolders);
             sortEntries(playlist, playlistNames, playlistFolders);
+            if (startPlayback) {
+                playAt(0, 0);
+                toast(getString(R.string.episodes_added, add.size()));
+                return;
+            }
             if (currentUri != null) {
                 for (int i = 0; i < playlist.size(); i++) {
                     if (playlist.get(i) != null && currentUri.equals(playlist.get(i).toString())) {

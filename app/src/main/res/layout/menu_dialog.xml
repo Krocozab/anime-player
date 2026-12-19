@@ -20,34 +20,6 @@
         tools:ignore="UseCompoundDrawables">
 
         <LinearLayout
-            android:id="@+id/rowOne"
-            style="@style/MenuRow">
-
-            <ImageView
-                style="@style/MenuIcon"
-                android:contentDescription="@string/open_one"
-                android:src="@drawable/ic_video" />
-
-            <TextView
-                style="@style/MenuText"
-                android:text="@string/open_one" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/rowEpisodes"
-            style="@style/MenuRow">
-
-            <ImageView
-                style="@style/MenuIcon"
-                android:contentDescription="@string/open_episodes"
-                android:src="@drawable/ic_playlist" />
-
-            <TextView
-                style="@style/MenuText"
-                android:text="@string/open_episodes" />
-        </LinearLayout>
-
-        <LinearLayout
             android:id="@+id/rowList"
             style="@style/MenuRow">
 

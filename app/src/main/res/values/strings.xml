@@ -23,9 +23,8 @@
     <string name="close">Закрыть</string>
     <string name="prev_episode">Предыдущая серия</string>
     <string name="next_episode">Следующая серия</string>
-    <string name="open_one">Одно видео</string>
-    <string name="open_episodes">Выбрать серии</string>
     <string name="add_episodes">Добавить серии</string>
+    <string name="no_picker">Нет приложения для выбора видео</string>
     <string name="episodes_added">Добавлено серий: %1$d</string>
     <string name="resume_from">Продолжаем с %1$s</string>
     <string name="mirror">Зеркало</string>
