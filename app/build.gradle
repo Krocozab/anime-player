@@ -1,0 +1,57 @@
+plugins {
+    id 'com.android.application'
+}
+
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+
+android {
+    namespace 'com.krocozab.animeplayer'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.krocozab.animeplayer"
+        minSdk 24
+        targetSdk 35
+        versionCode 20
+        versionName "2.9"
+    }
+
+    signingConfigs {
+        release {
+            if (keystorePropertiesFile.exists()) {
+                storeFile rootProject.file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Fall back to the debug key only when no local keystore.properties is present.
+            signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        // Сборка и проверка идут на стабильном API 35 (Android 15); более новые API не тестировались.
+        disable 'OldTargetApi', 'GradleDependency'
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}
