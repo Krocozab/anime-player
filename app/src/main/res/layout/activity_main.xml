@@ -1,212 +1,91 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fitsSystemWindows="true"
-    android:keepScreenOn="true">
+    android:fillViewport="true">
 
-    <TextureView
-        android:id="@+id/videoView"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent" />
-
-    <!-- верхняя панель: заголовок + выбор видео -->
     <LinearLayout
-        android:id="@+id/topPanel"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="top"
-        android:layout_margin="10dp"
-        android:background="@drawable/bg_panel"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:padding="8dp">
+        android:orientation="vertical"
+        android:padding="16dp">
 
         <TextView
-            android:id="@+id/tvTitle"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:textColor="#CCFFFFFF"
-            android:textSize="12sp" />
+            android:text="@string/intro"
+            android:textSize="14sp" />
 
-        <Button
-            android:id="@+id/btnLock"
-            style="@style/MiniButton"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:layout_marginEnd="4dp"
-            android:text="@string/lock" />
+        <EditText
+            android:id="@+id/channelEdit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:hint="@string/channel_hint"
+            android:inputType="textUri"
+            android:maxLines="1" />
 
-        <ImageButton
-            android:id="@+id/btnMenu"
-            style="@style/IconButton"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:layout_marginStart="4dp"
-            android:contentDescription="@string/menu"
-            android:src="@drawable/ic_more_vert" />
-    </LinearLayout>
-
-    <!-- пустое состояние -->
-    <TextView
-        android:id="@+id/tvEmpty"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:layout_margin="32dp"
-        android:background="@drawable/bg_panel"
-        android:gravity="center"
-        android:padding="14dp"
-        android:text="@string/no_video"
-        android:textColor="#B3FFFFFF"
-        android:textSize="12sp" />
-
-    <!-- нижняя панель: сикбар + по центру < ▶ > + мелкие кнопки -->
-    <LinearLayout
-        android:id="@+id/controlsPanel"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:layout_margin="10dp"
-        android:background="@drawable/bg_panel"
-        android:orientation="vertical"
-        android:padding="8dp">
+        <EditText
+            android:id="@+id/animeEdit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="@string/anime_hint"
+            android:inputType="text"
+            android:maxLines="1" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
+            android:layout_marginTop="12dp"
             android:orientation="horizontal">
 
-            <SeekBar
-                android:id="@+id/seekBar"
+            <Button
+                android:id="@+id/scanBtn"
                 android:layout_width="0dp"
-                android:layout_height="20dp"
-                android:layout_weight="1"
-                android:maxHeight="3dp"
-                android:minHeight="20dp"
-                android:paddingStart="2dp"
-                android:paddingEnd="2dp"
-                android:progressBackgroundTint="#33FFFFFF"
-                android:progressTint="#E6FFFFFF"
-                android:splitTrack="false"
-                android:thumbTint="#FFFFFF" />
-
-            <TextView
-                android:id="@+id/tvTime"
-                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:fontFamily="sans-serif-medium"
-                android:includeFontPadding="false"
-                android:text="@string/time_zero"
-                android:textColor="#8CFFFFFF"
-                android:textSize="11sp" />
-        </LinearLayout>
-
-        <!-- Пропуск опенинга -->
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="end"
-            android:layout_marginTop="4dp">
+                android:layout_weight="1"
+                android:text="@string/scan" />
 
             <Button
-                android:id="@+id/btnSkipOp"
-                style="@style/MiniButton"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:layout_gravity="end|center_vertical"
-                android:text="@string/skip_op" />
-        </FrameLayout>
-    </LinearLayout>
-
-    <!-- центральные элементы управления -->
-    <LinearLayout
-        android:id="@+id/centerControls"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:background="@android:color/transparent"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+                android:id="@+id/downloadBtn"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/download" />
+        </LinearLayout>
 
         <Button
-            android:id="@+id/btnPrev"
-            style="@style/CircleButton"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginEnd="16dp"
-            android:contentDescription="@string/prev_episode"
-            android:text="@string/label_prev_symbol" />
-
-        <ImageButton
-            android:id="@+id/btnPlay"
-            style="@style/CircleButton"
-            android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:padding="14dp"
-            android:scaleType="fitCenter"
-            android:contentDescription="@string/play"
-            android:src="@drawable/ic_play" />
+            android:id="@+id/loginBtn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/login" />
 
         <Button
-            android:id="@+id/btnNext"
-            style="@style/CircleButton"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginStart="16dp"
-            android:contentDescription="@string/next_episode"
-            android:text="@string/label_next_symbol" />
+            android:id="@+id/cancelBtn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/cancel" />
+
+        <ProgressBar
+            android:id="@+id/progressBar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:indeterminate="false"
+            android:max="100"
+            android:progress="0" />
+
+        <TextView
+            android:id="@+id/statusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="@string/status"
+            android:textSize="13sp" />
+
     </LinearLayout>
-
-    <!-- разблокировка: показывается по тапу в блокировке и прячется через 2 сек -->
-    <Button
-        android:id="@+id/btnUnlock"
-        style="@style/MiniButtonLight"
-        android:layout_width="wrap_content"
-        android:layout_height="40dp"
-        android:layout_gravity="top|end"
-        android:layout_margin="10dp"
-        android:elevation="10dp"
-        android:text="@string/unlock"
-        android:visibility="gone" />
-
-    <TextView
-        android:id="@+id/tvSeekHint"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:background="@drawable/bg_panel"
-        android:elevation="8dp"
-        android:fontFamily="sans-serif-medium"
-        android:paddingStart="16dp"
-        android:paddingTop="8dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="8dp"
-        android:textColor="#F2FFFFFF"
-        android:textSize="13sp"
-        android:translationY="84dp"
-        android:visibility="gone" />
-
-    <TextView
-        android:id="@+id/tvLockedHint"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="24dp"
-        android:background="@drawable/bg_panel"
-        android:paddingStart="12dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="12dp"
-        android:paddingBottom="6dp"
-        android:text="@string/locked_hint"
-        android:textColor="#B3FFFFFF"
-        android:textSize="12sp"
-        android:visibility="gone" />
-</FrameLayout>
+</ScrollView>

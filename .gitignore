@@ -1,20 +1,17 @@
-# Gradle / Android Studio
+# Gradle
 .gradle/
 build/
-/app/build/
-local.properties
-*.iml
+app/build/
+gradle-dist/
+gradle-*.zip
+
+# Local IDE / OS
 .idea/
+*.iml
+.DS_Store
+local.properties
+
+# Keep wrapper
+!gradle/wrapper/gradle-wrapper.jar
+tdlib-inspect/
 .kotlin/
-
-# Signing material — never commit
-keystore.properties
-keystore/
-*.jks
-*.keystore
-
-# Build outputs
-*.apk
-*.aab
-*.ap_
-*.dex

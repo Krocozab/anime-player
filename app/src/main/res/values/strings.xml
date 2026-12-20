@@ -1,35 +1,20 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Аниме-плеер</string>
-    <string name="play">Плей</string>
-    <string name="pause">Пауза</string>
-    <string name="skip_op">Пропуск</string>
-    <string name="lock">Блок</string>
-    <string name="unlock">Разблокировать</string>
-    <string name="locked_hint">Экран заблокирован от касаний</string>
-    <string name="no_video">Выберите видео или откройте его из галереи</string>
-    <string name="episode">Серия</string>
-    <string name="video_fallback">Видео</string>
-    <string name="episodes_menu">Список серий</string>
-    <string name="no_episodes">Сначала выберите серии</string>
-    <string name="seek_back">−10 сек</string>
-    <string name="seek_forward">+10 сек</string>
-    <string name="speed_2x">2x</string>
-    <string name="time_zero">0:00 / 0:00</string>
-    <string name="time_format">%1$s / %2$s</string>
-    <string name="label_prev_symbol">&lt;</string>
-    <string name="label_next_symbol">&gt;</string>
-    <string name="menu">Меню</string>
-    <string name="close">Закрыть</string>
-    <string name="prev_episode">Предыдущая серия</string>
-    <string name="next_episode">Следующая серия</string>
-    <string name="add_episodes">Добавить серии</string>
-    <string name="no_picker">Нет приложения для выбора видео</string>
-    <string name="episodes_added">Добавлено серий: %1$d</string>
-    <string name="resume_from">Продолжаем с %1$s</string>
-    <string name="mirror">Зеркало</string>
-    <string name="mirror_on">Зеркало включено</string>
-    <string name="mirror_off">Зеркало выключено</string>
-    <string name="episodes_title">Серии</string>
-    <string name="folder_other">Другие файлы</string>
+    <string name="app_name">Аниме-загрузчик</string>
+    <string name="channel_hint">Канал Telegram — введите один раз, он сохранится</string>
+    <string name="anime_hint">Название аниме (можно писать только его — скачает все серии)</string>
+    <string name="scan">Показать список</string>
+    <string name="download">Скачать всё по порядку</string>
+    <string name="cancel">Отмена</string>
+    <string name="login">Войти в Telegram</string>
+    <string name="intro">Первый раз укажите публичный канал. Дальше пишите только название — приложение найдёт все его серии и скачает по порядку в Фильмы/&lt;Название&gt;/Сезон N/Серия NN.mp4</string>
+    <string name="status">Готово к работе</string>
+
+    <string name="login_intro">Вход нужен для каналов, которые скрыли публичный предпросмотр. Создайте приложение на my.telegram.org и введите его api_id и api_hash.</string>
+    <string name="api_id_hint">api_id (цифры)</string>
+    <string name="api_hash_hint">api_hash</string>
+    <string name="phone_hint">Номер телефона, например +79991234567</string>
+    <string name="code_hint">Код из SMS (если пришёл)</string>
+    <string name="password_hint">Пароль 2FA (если запросили)</string>
+    <string name="continue_btn">Продолжить</string>
 </resources>

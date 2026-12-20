@@ -12,5 +12,6 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "AnimePlayer"
-include ':app'
+
+rootProject.name = "AnimeDownloader"
+include(":app")
