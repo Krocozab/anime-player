@@ -56,7 +56,10 @@ object MediaStoreHelper {
         val name = fileName(season, number)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val selection =
-                "${MediaStore.Video.Media.RELATIVE_PATH}=? AND ${MediaStore.Video.Media.DISPLAY_NAME}=?"
+                "${MediaStore.Video.Media.RELATIVE_PATH}=? AND " +
+                    "${MediaStore.Video.Media.DISPLAY_NAME}=? AND " +
+                    "${MediaStore.Video.Media.IS_PENDING}=0 AND " +
+                    "${MediaStore.Video.Media.SIZE}>0"
             val args = arrayOf(relativePath(anime, season), name)
             context.contentResolver.query(
                 MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
@@ -67,7 +70,8 @@ object MediaStoreHelper {
             )?.use { return it.count > 0 }
             return false
         }
-        return File(legacyDir(anime, season), name).exists()
+        val file = File(legacyDir(anime, season), name)
+        return file.isFile && file.length() > 0
     }
 
     fun open(context: Context, anime: String, season: Int, number: Int): VideoTarget {

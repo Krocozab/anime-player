@@ -14,6 +14,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import kotlin.coroutines.coroutineContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
@@ -135,7 +138,7 @@ class DownloadService : Service() {
 
             var completed = 0
             for (episode in episodes) {
-                if (cancelled) break
+                ensureDownloadActive()
                 val episodeFolder = anime.ifBlank { episode.title }
                 val label = "Сезон ${episode.season} · Серия ${episode.number}"
 
@@ -195,6 +198,7 @@ class DownloadService : Service() {
                     sendStatus("$label — готово ($completed/${episodes.size})", pct(completed, episodes.size))
                 } catch (e: Exception) {
                     if (!finished) target.finish(false)
+                    if (e is CancellationException || cancelled) throw e
                     sendStatus("$label — ошибка: ${e.message}", pct(completed, episodes.size))
                 }
             }
@@ -204,7 +208,13 @@ class DownloadService : Service() {
             } else {
                 sendStatus("Готово! Загружено $completed из ${episodes.size}", 100, done = true)
             }
+        } catch (e: CancellationException) {
+            cancelled = true
         } catch (e: Exception) {
+            if (cancelled) {
+                sendStatus("Отменено", -1, done = true)
+                return
+            }
             sendStatus("Ошибка: ${e.message}", -1, done = true)
         } finally {
             downloadJob = null
@@ -215,6 +225,11 @@ class DownloadService : Service() {
 
     private fun pct(done: Int, total: Int): Int =
         if (total == 0) 0 else (done * 100 / total).coerceIn(0, 100)
+
+    private suspend fun ensureDownloadActive() {
+        coroutineContext.ensureActive()
+        if (cancelled) throw CancellationException("Отменено")
+    }
 
     private fun sendStatus(text: String, progress: Int, done: Boolean = false) {
         val broadcast = Intent(BROADCAST)
