@@ -5,6 +5,7 @@
     <string name="anime_hint">Название аниме (можно писать только его — скачает все серии)</string>
     <string name="scan">Показать список</string>
     <string name="download">Скачать всё по порядку</string>
+    <string name="download_all">Скачать все серии</string>
     <string name="cancel">Отмена</string>
     <string name="login">Войти в Telegram</string>
     <string name="intro">Первый раз укажите публичный канал. Дальше пишите только название — приложение найдёт все его серии и скачает по порядку в Фильмы/&lt;Название&gt;/Сезон N/Серия NN.mp4</string>

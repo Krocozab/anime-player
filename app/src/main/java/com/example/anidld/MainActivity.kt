@@ -28,6 +28,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusText: TextView
     private lateinit var progressBar: ProgressBar
     private lateinit var downloadBtn: Button
+    private lateinit var downloadAllBtn: Button
     private lateinit var loginBtn: Button
     private lateinit var prefs: SharedPreferences
 
@@ -44,7 +45,9 @@ class MainActivity : AppCompatActivity() {
             val progress = intent.getIntExtra(DownloadService.EXTRA_PROGRESS, -1)
             progressBar.isIndeterminate = false
             progressBar.progress = if (progress in 0..100) progress else 0
-            downloadBtn.isEnabled = intent.getBooleanExtra(DownloadService.EXTRA_DONE, false)
+            val done = intent.getBooleanExtra(DownloadService.EXTRA_DONE, false)
+            downloadBtn.isEnabled = done
+            downloadAllBtn.isEnabled = done
         }
     }
 
@@ -58,6 +61,7 @@ class MainActivity : AppCompatActivity() {
         statusText = findViewById(R.id.statusText)
         progressBar = findViewById(R.id.progressBar)
         downloadBtn = findViewById(R.id.downloadBtn)
+        downloadAllBtn = findViewById(R.id.downloadAllBtn)
         loginBtn = findViewById(R.id.loginBtn)
 
         channelEdit.setText(prefs.getString(KEY_CHANNEL, ""))
@@ -72,6 +76,7 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.scanBtn).setOnClickListener { scan() }
         downloadBtn.setOnClickListener { startDownloadOrChoose() }
+        downloadAllBtn.setOnClickListener { startDownloadAll() }
         loginBtn.setOnClickListener {
             startActivity(Intent(this, LoginActivity::class.java))
         }
@@ -145,6 +150,7 @@ class MainActivity : AppCompatActivity() {
         statusText.text = "Ищу видео..."
         lastEpisodes = emptyList()
         downloadBtn.isEnabled = false
+        downloadAllBtn.isEnabled = false
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 try {
@@ -183,6 +189,7 @@ class MainActivity : AppCompatActivity() {
             progressBar.isIndeterminate = false
             progressBar.progress = 0
             downloadBtn.isEnabled = lastEpisodes.isNotEmpty()
+            downloadAllBtn.isEnabled = lastEpisodes.isNotEmpty()
         }
     }
 
@@ -201,6 +208,21 @@ class MainActivity : AppCompatActivity() {
         }
 
         showSelectionDialog(lastEpisodes, channel, anime)
+    }
+
+    private fun startDownloadAll() {
+        val (channel, anime) = resolveInput()
+        if (channel.isBlank()) {
+            Toast.makeText(this, "Укажите канал один раз — он сохранится", Toast.LENGTH_SHORT).show()
+            channelEdit.requestFocus()
+            return
+        }
+
+        if (lastEpisodes.isEmpty()) {
+            startDownload(channel, anime)
+        } else {
+            startDownloadFromQueue(channel, anime, lastEpisodes)
+        }
     }
 
     private fun showSelectionDialog(
@@ -236,8 +258,7 @@ class MainActivity : AppCompatActivity() {
                     Toast.makeText(this, "Ничего не выбрано", Toast.LENGTH_SHORT).show()
                     return@setPositiveButton
                 }
-                DownloadQueue.set(selected)
-                startDownloadFromQueue(channel, anime)
+                startDownloadFromQueue(channel, anime, selected)
             }
             .setNegativeButton("Отмена", null)
             .setNeutralButton("Выбрать все") { _, _ ->
@@ -261,9 +282,15 @@ class MainActivity : AppCompatActivity() {
         statusText.text = "Загрузка запущена. Все серии скачиваются по порядку — следите за уведомлением."
         progressBar.progress = 0
         downloadBtn.isEnabled = false
+        downloadAllBtn.isEnabled = false
     }
 
-    private fun startDownloadFromQueue(channel: String, anime: String) {
+    private fun startDownloadFromQueue(
+        channel: String,
+        anime: String,
+        episodes: List<EpisodeParser.Episode>
+    ) {
+        DownloadQueue.set(episodes)
         val intent = Intent(this, DownloadService::class.java).apply {
             action = DownloadService.ACTION_START
             putExtra(DownloadService.EXTRA_CHANNEL, channel)
@@ -278,6 +305,7 @@ class MainActivity : AppCompatActivity() {
         statusText.text = "Загрузка выбранных серий запущена — следите за уведомлением."
         progressBar.progress = 0
         downloadBtn.isEnabled = false
+        downloadAllBtn.isEnabled = false
     }
 
     companion object {

@@ -65,8 +65,9 @@ class DownloadService : Service() {
 
             ACTION_CANCEL -> {
                 cancelled = true
+                DownloadQueue.take()
                 downloadJob?.cancel()
-                sendStatus("Отмена...", -1)
+                sendStatus("Отменено", -1, done = true)
                 stopForeground(Service.STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
