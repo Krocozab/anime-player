@@ -47,6 +47,35 @@
                 android:text="@string/add_episodes" />
         </LinearLayout>
 
+        <LinearLayout
+            android:id="@+id/rowAddFolder"
+            style="@style/MenuRow">
+
+            <ImageView
+                style="@style/MenuIcon"
+                android:contentDescription="@string/add_folder"
+                android:src="@drawable/ic_folder" />
+
+            <TextView
+                style="@style/MenuText"
+                android:text="@string/add_folder" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/rowSleepTimer"
+            style="@style/MenuRow">
+
+            <ImageView
+                style="@style/MenuIcon"
+                android:contentDescription="@string/sleep_timer"
+                android:src="@drawable/ic_timer" />
+
+            <TextView
+                android:id="@+id/tvSleepTimerLabel"
+                style="@style/MenuText"
+                android:text="@string/sleep_timer" />
+        </LinearLayout>
+
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"

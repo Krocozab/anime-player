@@ -43,4 +43,30 @@ public class FormatUtilsTest {
         assertEquals("Серия", FormatUtils.episodeTitle("", "Серия"));
         assertEquals("Серия", FormatUtils.episodeTitle(null, "Серия"));
     }
+
+    @Test
+    public void compareNatural_ordersNumbersByValue() {
+        org.junit.Assert.assertTrue(FormatUtils.compareNatural("ep 2.mp4", "ep 10.mp4") < 0);
+        org.junit.Assert.assertTrue(FormatUtils.compareNatural("02", "1") > 0);
+        org.junit.Assert.assertTrue(FormatUtils.compareNatural("ep 01", "ep 1") > 0);
+        assertEquals(0, FormatUtils.compareNatural("EP 03", "ep 03"));
+        org.junit.Assert.assertTrue(FormatUtils.compareNatural("EP 03", "ep 3") > 0);
+        org.junit.Assert.assertTrue(FormatUtils.compareNatural("a", "b") < 0);
+        org.junit.Assert.assertTrue(FormatUtils.compareNatural("a2", "a2b") < 0);
+    }
+
+    @Test
+    public void compareEntries_groupsByFolderThenSortsNaturally() {
+        org.junit.Assert.assertTrue(FormatUtils.compareEntries("Long", "Long 10.mp4", "Long", "Long 2.mp4") > 0);
+        org.junit.Assert.assertTrue(FormatUtils.compareEntries("Long", "Long 1.mp4", "Mid", "Mid 1.mp4") < 0);
+        org.junit.Assert.assertTrue(FormatUtils.compareEntries("Mid", "Mid 10.mp4", "Mid", "Mid 2.mp4") > 0);
+    }
+
+    @Test
+    public void isVideoFileName_matchesSupportedExtensions() {
+        org.junit.Assert.assertTrue(FormatUtils.isVideoFileName("01.MP4"));
+        org.junit.Assert.assertTrue(FormatUtils.isVideoFileName("episode.mkv"));
+        org.junit.Assert.assertFalse(FormatUtils.isVideoFileName("cover.jpg"));
+        org.junit.Assert.assertFalse(FormatUtils.isVideoFileName(null));
+    }
 }

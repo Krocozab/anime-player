@@ -1,6 +1,7 @@
 package com.krocozab.animeplayer;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.BroadcastReceiver;
 import android.content.ClipData;
@@ -41,6 +42,7 @@ import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -55,6 +57,7 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
 
     private static final int REQ_ADD_EPISODES = 3;
+    private static final int REQ_ADD_FOLDER = 4;
     private static final int SKIP_OP_MS = 85_000;   // длина типичного оппенинга аниме
     private static final int HIDE_DELAY_MS = 2_000; // экран пустой через 2 сек
     private static final int DOUBLE_TAP_MS = 320;   // окно двойного тапа
@@ -76,6 +79,8 @@ public class MainActivity extends Activity {
     private final Set<String> collapsedFolders = new HashSet<>();
     /** URI, которые не удалось сделать persistable (лимит 128, чужой Intent) — не сохраняются в плейлист. */
     private final Set<String> ephemeralUris = new HashSet<>();
+    private final Map<String, Integer> episodePositions = new HashMap<>();
+    private final Set<String> watchedEpisodes = new HashSet<>();
     private View currentEpisodeRow;
     private int currentIndex = -1;
     private boolean locked = false;
@@ -94,6 +99,8 @@ public class MainActivity extends Activity {
     private boolean longPressFired = false;
     private long lastSaveAt = 0;
     private BroadcastReceiver noisyReceiver;
+    private long sleepTimerDeadline = 0L;
+    private boolean sleepAtEpisodeEnd = false;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
@@ -127,6 +134,24 @@ public class MainActivity extends Activity {
             tvLockedHint.setVisibility(View.GONE);
         } catch (Exception e) { log("unlockHide", e); }
     };
+    private final Runnable sleepTimerRunnable = this::runSleepTimerTick;
+
+    private void runSleepTimerTick() {
+        try {
+            if (sleepAtEpisodeEnd || sleepTimerDeadline == 0L) return;
+            if (System.currentTimeMillis() >= sleepTimerDeadline) {
+                sleepTimerDeadline = 0L;
+                resumeOnReturn = false;
+                saveSleepTimer();
+                if (player != null) player.pause();
+                updatePlayLabel();
+                saveState();
+                toast(getString(R.string.sleep_timer_finished));
+            } else {
+                handler.postDelayed(sleepTimerRunnable, 1000L);
+            }
+        } catch (Exception e) { log("sleepTimer", e); }
+    }
 
     private final Runnable tickRunnable = new Runnable() {
         @Override
@@ -139,6 +164,15 @@ public class MainActivity extends Activity {
                 saveState();
             }
             handler.postDelayed(this, 500);
+        }
+    };
+
+    private final Runnable progressSaveRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (isFinishing() || isDestroyed()) return;
+            saveState();
+            handler.postDelayed(this, 5000L);
         }
     };
 
@@ -177,7 +211,20 @@ public class MainActivity extends Activity {
 
             @Override
             public void onCompletion() {
-                try { nextEpisode(); } catch (Exception e) { log("onCompletion", e); }
+                try {
+                    markCurrentEpisodeWatched();
+                    if (sleepAtEpisodeEnd) {
+                        sleepAtEpisodeEnd = false;
+                        sleepTimerDeadline = 0L;
+                        saveSleepTimer();
+                        player.pause();
+                        updatePlayLabel();
+                        saveState();
+                        toast(getString(R.string.sleep_timer_finished));
+                    } else {
+                        nextEpisode();
+                    }
+                } catch (Exception e) { log("onCompletion", e); }
             }
 
             @Override
@@ -262,6 +309,8 @@ public class MainActivity extends Activity {
         if (savedInstanceState != null && savedInstanceState.getBoolean("locked", false)) {
             setLocked(true);
         }
+        restoreSleepTimer();
+        handler.postDelayed(progressSaveRunnable, 5000L);
         updateButtons();
         updateProgress();
         startTicker();
@@ -566,6 +615,29 @@ public class MainActivity extends Activity {
         name.setIncludeFontPadding(false);
         row.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
+        String episodeUri = playlist.get(index) == null ? "" : playlist.get(index).toString();
+        TextView status = new TextView(this);
+        status.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+        status.setIncludeFontPadding(false);
+        if (watchedEpisodes.contains(episodeUri)) {
+            status.setText(R.string.watched_mark);
+            status.setTextColor(0xFF8BD5A6);
+        } else {
+            int resumeAt = episodePositions.containsKey(episodeUri) ? episodePositions.get(episodeUri) : 0;
+            if (index == currentIndex && player != null) resumeAt = player.getPosition();
+            if (resumeAt > 10_000) {
+                status.setText(getString(R.string.progress_at, fmt(resumeAt)));
+                status.setTextColor(0x99FFFFFF);
+            }
+        }
+        if (!TextUtils.isEmpty(status.getText())) {
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            slp.leftMargin = dp(8);
+            row.addView(status, slp);
+        }
+
         if (current) {
             ImageView play = new ImageView(this);
             play.setImageResource(R.drawable.ic_small_play);
@@ -583,7 +655,120 @@ public class MainActivity extends Activity {
             } catch (Exception e) { log("menu select", e); toast("Ошибка перехода к серии"); }
             bump();
         });
+        row.setOnLongClickListener(v -> {
+            dialog.dismiss();
+            showPlaylistActions(index);
+            return true;
+        });
         return row;
+    }
+
+    private void showPlaylistActions(int index) {
+        if (index < 0 || index >= playlist.size()) return;
+        String name = index < playlistNames.size() ? FormatUtils.episodeTitle(
+                playlistNames.get(index), getString(R.string.episode)) : getString(R.string.episode);
+        String[] actions = playlist.size() > 1
+                ? new String[]{getString(R.string.remove_episode), getString(R.string.clear_playlist)}
+                : new String[]{getString(R.string.clear_playlist)};
+        new AlertDialog.Builder(this)
+                .setTitle(name)
+                .setItems(actions, (dialog, which) -> {
+                    if (playlist.size() > 1 && which == 0) removeEpisode(index);
+                    else clearPlaylist();
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private Uri currentUri() {
+        return currentIndex >= 0 && currentIndex < playlist.size() ? playlist.get(currentIndex) : null;
+    }
+
+    private void rememberCurrentPosition() {
+        Uri uri = currentUri();
+        if (uri == null || watchedEpisodes.contains(uri.toString())
+                || ephemeralUris.contains(uri.toString()) || player == null) return;
+        episodePositions.put(uri.toString(), Math.max(0, player.getPosition()));
+    }
+
+    private void markCurrentEpisodeWatched() {
+        Uri uri = currentUri();
+        if (uri == null) return;
+        String key = uri.toString();
+        watchedEpisodes.add(key);
+        episodePositions.remove(key);
+        saveState();
+    }
+
+    private void removeEpisode(int index) {
+        if (index < 0 || index >= playlist.size()) return;
+        rememberCurrentPosition();
+        boolean removingCurrent = index == currentIndex;
+        boolean resumePlayback = player != null && player.isPlayRequested();
+        String removedUri = playlist.get(index) == null ? "" : playlist.get(index).toString();
+        Uri playingUri = currentUri();
+        playlist.remove(index);
+        if (index < playlistNames.size()) playlistNames.remove(index);
+        if (index < playlistFolders.size()) playlistFolders.remove(index);
+        episodePositions.remove(removedUri);
+        watchedEpisodes.remove(removedUri);
+        if (removingCurrent) {
+            int nextIndex = Math.min(index, playlist.size() - 1);
+            if (player != null) player.release();
+            currentIndex = -1;
+            if (nextIndex >= 0) {
+                playAt(nextIndex, 0, resumePlayback);
+            } else {
+                clearPlaybackUi();
+            }
+        } else {
+            if (index < currentIndex) currentIndex--;
+            if (playingUri != null) {
+                for (int i = 0; i < playlist.size(); i++) {
+                    if (playingUri.equals(playlist.get(i).toString())) currentIndex = i;
+                }
+            }
+            updateCurrentTitle();
+            updateButtons();
+        }
+        saveState();
+        showEpisodeMenu();
+    }
+
+    private void clearPlaylist() {
+        handler.removeCallbacks(hideRunnable);
+        cancelSleepTimer(false);
+        playlist.clear();
+        playlistNames.clear();
+        playlistFolders.clear();
+        episodePositions.clear();
+        watchedEpisodes.clear();
+        currentIndex = -1;
+        if (player != null) {
+            player.clear();
+        }
+        clearPlaybackUi();
+        saveState();
+    }
+
+    private void clearPlaybackUi() {
+        if (player != null) {
+            player.clear();
+        }
+        currentIndex = -1;
+        tvTitle.setText("");
+        tvEmpty.setVisibility(View.VISIBLE);
+        seekBar.setProgress(0);
+        seekBar.setMax(0);
+        tvTime.setText(R.string.time_zero);
+        updateButtons();
+        updatePlayLabel();
+    }
+
+    private void updateCurrentTitle() {
+        if (currentIndex >= 0 && currentIndex < playlist.size() && tvTitle != null) {
+            tvTitle.setText(labelOf(currentIndex));
+        }
     }
 
     private String folderAt(int index) {
@@ -661,6 +846,7 @@ public class MainActivity extends Activity {
             }
         }
         if (uri == null) return false;
+        rememberCurrentPosition();
         takePermission(uri);
         final List<Uri> single = new ArrayList<>();
         single.add(uri);
@@ -719,6 +905,17 @@ public class MainActivity extends Activity {
             if (check != null) {
                 check.setVisibility(player != null && player.isMirror() ? View.VISIBLE : View.GONE);
             }
+            TextView sleepLabel = dialog.findViewById(R.id.tvSleepTimerLabel);
+            if (sleepLabel != null) {
+                long now = System.currentTimeMillis();
+                if (sleepTimerDeadline > now) {
+                    long minutes = Math.max(1L, (sleepTimerDeadline - now + 59_999L) / 60_000L);
+                    sleepLabel.setText(getString(R.string.sleep_timer_active,
+                            getString(R.string.sleep_minutes_short, (int) minutes)));
+                } else if (sleepAtEpisodeEnd) {
+                    sleepLabel.setText(getString(R.string.sleep_timer_active, getString(R.string.sleep_end_short)));
+                }
+            }
             if (root != null) root.setOnClickListener(v -> dialog.dismiss());
             if (card != null) {
                 card.setOnClickListener(v -> { /* поглощаем клик */ });
@@ -737,6 +934,8 @@ public class MainActivity extends Activity {
 
             bindRow(dialog, R.id.rowList, this::showEpisodeMenu);
             bindRow(dialog, R.id.rowAddEpisodes, this::pickAddEpisodes);
+            bindRow(dialog, R.id.rowAddFolder, this::pickFolder);
+            bindRow(dialog, R.id.rowSleepTimer, this::showSleepTimerDialog);
             bindRow(dialog, R.id.rowMirror, () -> {
                 boolean on = !(player != null && player.isMirror());
                 if (player != null) player.setMirror(on);
@@ -766,6 +965,18 @@ public class MainActivity extends Activity {
     private void saveState() {
         try {
             if (prefs == null) return;
+            Uri currentUri = currentUri();
+            int pos = Math.max(0, player == null ? 0 : player.getPosition());
+            int duration = player == null ? 0 : player.getDuration();
+            if (currentUri != null && !ephemeralUris.contains(currentUri.toString())) {
+                String key = currentUri.toString();
+                if (duration > 0 && pos >= duration * 0.9f) {
+                    watchedEpisodes.add(key);
+                    episodePositions.remove(key);
+                } else if (!watchedEpisodes.contains(key)) {
+                    episodePositions.put(key, pos);
+                }
+            }
             JSONArray arr = new JSONArray();
             for (int i = 0; i < playlist.size(); i++) {
                 Uri u = playlist.get(i);
@@ -778,16 +989,20 @@ public class MainActivity extends Activity {
                 o.put("folder", folderAt(i));
                 arr.put(o);
             }
-            int pos = 0;
-            try { pos = player.getPosition(); } catch (Exception ignored) { }
-            if (pos < 0) pos = 0;
-            Uri current = (currentIndex >= 0 && currentIndex < playlist.size()) ? playlist.get(currentIndex) : null;
             boolean autoplay = player != null && player.isPlayRequested();
+            JSONObject positions = new JSONObject();
+            for (Map.Entry<String, Integer> entry : episodePositions.entrySet()) {
+                positions.put(entry.getKey(), entry.getValue());
+            }
+            JSONArray watched = new JSONArray();
+            for (String uri : watchedEpisodes) watched.put(uri);
             prefs.edit()
                     .putString("playlist", arr.toString())
                     .putInt("index", Math.max(0, currentIndex))
-                    .putString("currentUri", current == null ? "" : current.toString())
+                    .putString("currentUri", currentUri == null ? "" : currentUri.toString())
                     .putInt("position", pos)
+                    .putString("episodePositions", positions.toString())
+                    .putString("watchedEpisodes", watched.toString())
                     .putBoolean("autoplay", autoplay)
                     .apply();
         } catch (Exception e) { log("saveState", e); }
@@ -798,11 +1013,23 @@ public class MainActivity extends Activity {
         String raw = prefs.getString("playlist", "");
         if (raw == null || raw.isEmpty()) { updateButtons(); return; }
         JSONArray arr = new JSONArray(raw);
+        episodePositions.clear();
+        watchedEpisodes.clear();
+        JSONObject storedPositions = new JSONObject(prefs.getString("episodePositions", "{}"));
+        java.util.Iterator<String> positionKeys = storedPositions.keys();
+        while (positionKeys.hasNext()) {
+            String uri = positionKeys.next();
+            episodePositions.put(uri, Math.max(0, storedPositions.optInt(uri, 0)));
+        }
+        JSONArray storedWatched = new JSONArray(prefs.getString("watchedEpisodes", "[]"));
+        for (int i = 0; i < storedWatched.length(); i++) {
+            String uri = storedWatched.optString(i, "");
+            if (!uri.isEmpty()) watchedEpisodes.add(uri);
+        }
         List<Uri> uris = new ArrayList<>();
         List<String> names = new ArrayList<>();
         List<String> folders = new ArrayList<>();
         String currentUri = prefs.getString("currentUri", "");
-        int idx = -1;
         for (int i = 0; i < arr.length(); i++) {
             JSONObject o = arr.optJSONObject(i);
             if (o == null) continue;
@@ -811,7 +1038,6 @@ public class MainActivity extends Activity {
             Uri uri = Uri.parse(u);
             // Файл удалили или доступ к URI отозвали — тихо выкидываем запись.
             if (!isStoredUriAccessible(uri)) continue;
-            if (idx < 0 && !currentUri.isEmpty() && currentUri.equals(u)) idx = uris.size();
             uris.add(uri);
             String name = o.optString("name", getString(R.string.video_fallback));
             names.add(name == null || name.isEmpty() ? getString(R.string.video_fallback) : name);
@@ -822,6 +1048,16 @@ public class MainActivity extends Activity {
             prefs.edit().remove("playlist").remove("currentUri").apply();
             updateButtons();
             return;
+        }
+        sortEntries(uris, names, folders);
+        int idx = -1;
+        if (!currentUri.isEmpty()) {
+            for (int i = 0; i < uris.size(); i++) {
+                if (currentUri.equals(uris.get(i).toString())) {
+                    idx = i;
+                    break;
+                }
+            }
         }
         playlist.clear();
         playlist.addAll(uris);
@@ -834,7 +1070,10 @@ public class MainActivity extends Activity {
             if (idx < 0 || idx >= playlist.size()) idx = 0;
         }
         currentIndex = idx;
-        pendingSeekMs = Math.max(0, prefs.getInt("position", 0));
+        String selectedUri = playlist.get(idx).toString();
+        pendingSeekMs = watchedEpisodes.contains(selectedUri)
+                ? 0 : Math.max(0, episodePositions.containsKey(selectedUri)
+                        ? episodePositions.get(selectedUri) : prefs.getInt("position", 0));
         boolean autoplay = prefs.getBoolean("autoplay", true);
         try {
             player.open(playlist.get(idx), pendingSeekMs, autoplay);
@@ -855,7 +1094,7 @@ public class MainActivity extends Activity {
             }
             if ("content".equals(scheme)) {
                 for (android.content.UriPermission perm : getContentResolver().getPersistedUriPermissions()) {
-                    if (perm.isReadPermission() && perm.getUri().equals(uri)) return true;
+                    if (perm.isReadPermission() && grantsUri(perm.getUri(), uri)) return true;
                 }
             }
         } catch (Exception e) { log("isStoredUriAccessible", e); }
@@ -872,6 +1111,92 @@ public class MainActivity extends Activity {
 
     private void pickAddEpisodes() {
         launchPicker();
+    }
+
+    private void showSleepTimerDialog() {
+        String[] choices = {
+                getString(R.string.sleep_off),
+                getString(R.string.sleep_15),
+                getString(R.string.sleep_30),
+                getString(R.string.sleep_45),
+                getString(R.string.sleep_60),
+                getString(R.string.sleep_end_episode)
+        };
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.sleep_timer)
+                .setItems(choices, (dialog, which) -> {
+                    if (which == 0) {
+                        cancelSleepTimer(true);
+                    } else if (which == choices.length - 1) {
+                        if (playlist.isEmpty()) {
+                            toast(getString(R.string.no_episodes));
+                        } else {
+                            handler.removeCallbacks(sleepTimerRunnable);
+                            sleepTimerDeadline = 0L;
+                            sleepAtEpisodeEnd = true;
+                            saveSleepTimer();
+                            toast(getString(R.string.sleep_set_end_episode));
+                        }
+                    } else {
+                        setSleepTimer(which * 15);
+                    }
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void setSleepTimer(int minutes) {
+        handler.removeCallbacks(sleepTimerRunnable);
+        sleepAtEpisodeEnd = false;
+        sleepTimerDeadline = System.currentTimeMillis() + minutes * 60_000L;
+        saveSleepTimer();
+        handler.postDelayed(sleepTimerRunnable, 1000L);
+        toast(getString(R.string.sleep_set_minutes, minutes));
+    }
+
+    private void cancelSleepTimer(boolean notify) {
+        handler.removeCallbacks(sleepTimerRunnable);
+        boolean active = sleepTimerDeadline != 0L || sleepAtEpisodeEnd;
+        sleepTimerDeadline = 0L;
+        sleepAtEpisodeEnd = false;
+        saveSleepTimer();
+        if (notify && active) toast(getString(R.string.sleep_cancelled));
+    }
+
+    private void saveSleepTimer() {
+        if (prefs == null) return;
+        prefs.edit()
+                .putLong("sleepTimerDeadline", sleepTimerDeadline)
+                .putBoolean("sleepAtEpisodeEnd", sleepAtEpisodeEnd)
+                .apply();
+    }
+
+    private void restoreSleepTimer() {
+        if (prefs == null) return;
+        sleepTimerDeadline = prefs.getLong("sleepTimerDeadline", 0L);
+        sleepAtEpisodeEnd = prefs.getBoolean("sleepAtEpisodeEnd", false);
+        if (sleepAtEpisodeEnd && playlist.isEmpty()) {
+            sleepAtEpisodeEnd = false;
+            saveSleepTimer();
+        }
+        if (sleepTimerDeadline > 0L) {
+            if (sleepTimerDeadline <= System.currentTimeMillis()) {
+                sleepTimerRunnable.run();
+            } else {
+                handler.postDelayed(sleepTimerRunnable, 1000L);
+            }
+        }
+    }
+
+    private void pickFolder() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try {
+            startActivityForResult(intent, REQ_ADD_FOLDER);
+        } catch (Exception e) {
+            log("pickFolder", e);
+            toast(getString(R.string.no_picker));
+        }
     }
 
     private void launchPicker() {
@@ -894,6 +1219,22 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         try {
             if (resultCode != RESULT_OK || data == null) return;
+
+            if (requestCode == REQ_ADD_FOLDER) {
+                Uri treeUri = data.getData();
+                if (treeUri == null) return;
+                try {
+                    getContentResolver().takePersistableUriPermission(treeUri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (Exception e) {
+                    log("takeFolderPermission", e);
+                    toast(getString(R.string.folder_access_failed));
+                    return;
+                }
+                scanFolderAsync(treeUri);
+                return;
+            }
+            if (requestCode != REQ_ADD_EPISODES) return;
 
             final List<Uri> picked = new ArrayList<>();
             ClipData clip = data.getClipData();
@@ -942,6 +1283,72 @@ public class MainActivity extends Activity {
         } catch (Exception e) { log("loadEntriesAsync", e); }
     }
 
+    private void scanFolderAsync(Uri treeUri) {
+        toast(getString(R.string.scanning_folder));
+        try {
+            ioExecutor.execute(() -> {
+                List<Uri> uris = new ArrayList<>();
+                List<String> names = new ArrayList<>();
+                List<String> folders = new ArrayList<>();
+                try {
+                    scanFolder(treeUri, DocumentsContract.getTreeDocumentId(treeUri), uris, names, folders);
+                } catch (Exception e) {
+                    log("scanFolder", e);
+                }
+                handler.post(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (uris.isEmpty()) {
+                        toast(getString(R.string.folder_empty));
+                        return;
+                    }
+                    sortEntries(uris, names, folders);
+                    appendPicked(uris, names, folders);
+                });
+            });
+        } catch (Exception e) {
+            log("scanFolderAsync", e);
+            toast(getString(R.string.folder_access_failed));
+        }
+    }
+
+    private void scanFolder(Uri treeUri, String parentId, List<Uri> uris,
+                            List<String> names, List<String> folders) {
+        Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId);
+        String[] projection = {
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE
+        };
+        try (Cursor cursor = getContentResolver().query(childrenUri, projection, null, null, null)) {
+            if (cursor == null) return;
+            int idColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID);
+            int nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME);
+            int mimeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE);
+            while (cursor.moveToNext()) {
+                String id = cursor.getString(idColumn);
+                String name = cursor.getString(nameColumn);
+                String mime = cursor.getString(mimeColumn);
+                if (id == null) continue;
+                Uri documentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id);
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                    scanFolder(treeUri, id, uris, names, folders);
+                } else if ((mime != null && mime.startsWith("video/")) || FormatUtils.isVideoFileName(name)) {
+                    uris.add(documentUri);
+                    names.add(name == null ? getString(R.string.video_fallback) : name);
+                    folders.add(nameOfDocument(parentId));
+                }
+            }
+        } catch (Exception e) {
+            log("scanFolderQuery", e);
+        }
+    }
+
+    private String nameOfDocument(String documentId) {
+        int slash = documentId == null ? -1 : documentId.lastIndexOf('/');
+        return slash >= 0 && slash + 1 < documentId.length()
+                ? documentId.substring(slash + 1) : getString(R.string.folder_other);
+    }
+
     private void replacePlaylist(List<Uri> uris, List<String> names, List<String> folders) {
         playlist.clear();
         playlistNames.clear();
@@ -958,16 +1365,32 @@ public class MainActivity extends Activity {
      */
     private void appendPicked(List<Uri> add, List<String> addNames, List<String> addFolders) {
         try {
+            Set<String> existing = new HashSet<>();
+            for (Uri uri : playlist) if (uri != null) existing.add(uri.toString());
+            List<Uri> uniqueUris = new ArrayList<>();
+            List<String> uniqueNames = new ArrayList<>();
+            List<String> uniqueFolders = new ArrayList<>();
+            for (int i = 0; i < add.size(); i++) {
+                Uri uri = add.get(i);
+                if (uri == null || !existing.add(uri.toString())) continue;
+                uniqueUris.add(uri);
+                uniqueNames.add(i < addNames.size() ? addNames.get(i) : getString(R.string.video_fallback));
+                uniqueFolders.add(i < addFolders.size() ? addFolders.get(i) : getString(R.string.folder_other));
+            }
+            if (uniqueUris.isEmpty()) {
+                toast(getString(R.string.episodes_already_added));
+                return;
+            }
             boolean startPlayback = playlist.isEmpty() || currentIndex < 0 || currentIndex >= playlist.size();
             String currentUri = (!startPlayback && playlist.get(currentIndex) != null)
                     ? playlist.get(currentIndex).toString() : null;
-            playlist.addAll(add);
-            playlistNames.addAll(addNames);
-            playlistFolders.addAll(addFolders);
+            playlist.addAll(uniqueUris);
+            playlistNames.addAll(uniqueNames);
+            playlistFolders.addAll(uniqueFolders);
             sortEntries(playlist, playlistNames, playlistFolders);
             if (startPlayback) {
                 playAt(0, 0);
-                toast(getString(R.string.episodes_added, add.size()));
+                toast(getString(R.string.episodes_added, uniqueUris.size()));
                 return;
             }
             if (currentUri != null) {
@@ -986,7 +1409,7 @@ public class MainActivity extends Activity {
             }
             saveState();
             updateProgress();
-            toast(getString(R.string.episodes_added, add.size()));
+            toast(getString(R.string.episodes_added, uniqueUris.size()));
         } catch (Exception e) { log("appendPicked", e); }
     }
 
@@ -996,7 +1419,8 @@ public class MainActivity extends Activity {
         Integer[] order = new Integer[n];
         for (int i = 0; i < n; i++) order[i] = i;
         Arrays.sort(order, (a, b) -> {
-            int c = names.get(a).compareToIgnoreCase(names.get(b));
+            // Сначала папки, чтобы серии одной папки шли подряд (и нумерация в списке не прыгала).
+            int c = FormatUtils.compareEntries(folders.get(a), names.get(a), folders.get(b), names.get(b));
             return c != 0 ? c : Integer.compare(a, b);
         });
         List<Uri> u2 = new ArrayList<>(n);
@@ -1017,6 +1441,12 @@ public class MainActivity extends Activity {
         try {
             if (uri == null) return false;
             if ("content".equals(uri.getScheme())) {
+                for (android.content.UriPermission permission : getContentResolver().getPersistedUriPermissions()) {
+                    if (permission.isReadPermission() && grantsUri(permission.getUri(), uri)) {
+                        ephemeralUris.remove(uri.toString());
+                        return true;
+                    }
+                }
                 getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
             }
             ephemeralUris.remove(uri.toString());
@@ -1028,21 +1458,44 @@ public class MainActivity extends Activity {
         }
     }
 
+    private boolean grantsUri(Uri grantedUri, Uri targetUri) {
+        if (grantedUri.equals(targetUri)) return true;
+        try {
+            if (!DocumentsContract.isTreeUri(grantedUri)
+                    || grantedUri.getAuthority() == null
+                    || !grantedUri.getAuthority().equals(targetUri.getAuthority())) return false;
+            String rootId = DocumentsContract.getTreeDocumentId(grantedUri);
+            String targetId = DocumentsContract.getDocumentId(targetUri);
+            return rootId.equals(targetId) || targetId.startsWith(rootId + "/");
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     private void playAt(int index, int seekMs) {
+        playAt(index, seekMs, true);
+    }
+
+    private void playAt(int index, int seekMs, boolean shouldPlay) {
         if (index < 0 || index >= playlist.size()) return;
+        rememberCurrentPosition();
+        String nextUri = playlist.get(index) == null ? "" : playlist.get(index).toString();
+        if (watchedEpisodes.remove(nextUri)) episodePositions.remove(nextUri);
+        int startAt = seekMs > 0 ? seekMs : Math.max(0, episodePositions.containsKey(nextUri)
+                ? episodePositions.get(nextUri) : 0);
         currentIndex = index;
-        pendingSeekMs = 0;
+        pendingSeekMs = startAt;
         tapCandidate = false;
         secondTap = false;
         longPressFired = false;
         try {
-            player.open(playlist.get(index), seekMs);
+            player.open(playlist.get(index), startAt, shouldPlay);
             speedActive = false;
             handler.removeCallbacks(speedUpRunnable);
             tvEmpty.setVisibility(View.GONE);
             tvTitle.setText(labelOf(index));
-            try { seekBar.setProgress(0); } catch (Exception ignored) { }
-            try { tvTime.setText(getString(R.string.time_format, fmt(0), fmt(player.getDuration()))); } catch (Exception ignored) { }
+            try { seekBar.setProgress(startAt); } catch (Exception ignored) { }
+            try { tvTime.setText(getString(R.string.time_format, fmt(startAt), fmt(player.getDuration()))); } catch (Exception ignored) { }
             updateButtons();
             updatePlayLabel();
             saveState();

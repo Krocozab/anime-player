@@ -239,6 +239,15 @@ public class MirrorPlayer implements TextureView.SurfaceTextureListener {
         abandonFocus();
     }
 
+    /** Полностью забыть выбранное видео, чтобы повторно созданная поверхность его не открыла. */
+    public void clear() {
+        pendingUri = null;
+        pendingSeek = 0;
+        playWhenReady = false;
+        releasePlayer();
+        abandonFocus();
+    }
+
     private void releasePlayer() {
         try {
             if (player != null) {

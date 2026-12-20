@@ -37,4 +37,52 @@ final class FormatUtils {
         }
         return name;
     }
+
+    static boolean isVideoFileName(String name) {
+        if (name == null) return false;
+        String lower = name.toLowerCase(Locale.ROOT);
+        for (String extension : VIDEO_EXTENSIONS) {
+            if (lower.endsWith(extension)) return true;
+        }
+        return false;
+    }
+
+    /** Порядок серий: сначала по папке, затем естественно по имени файла. */
+    static int compareEntries(String folderA, String nameA, String folderB, String nameB) {
+        int c = compareNatural(folderA, folderB);
+        return c != 0 ? c : compareNatural(nameA, nameB);
+    }
+
+    /** Сравнение имён с числовыми фрагментами: episode 2 идёт перед episode 10. */
+    static int compareNatural(String left, String right) {
+        if (left == null) left = "";
+        if (right == null) right = "";
+        int i = 0, j = 0;
+        while (i < left.length() && j < right.length()) {
+            char a = left.charAt(i), b = right.charAt(j);
+            if (Character.isDigit(a) && Character.isDigit(b)) {
+                int aEnd = i, bEnd = j;
+                while (aEnd < left.length() && Character.isDigit(left.charAt(aEnd))) aEnd++;
+                while (bEnd < right.length() && Character.isDigit(right.charAt(bEnd))) bEnd++;
+                String aDigits = left.substring(i, aEnd);
+                String bDigits = right.substring(j, bEnd);
+                String aValue = aDigits.replaceFirst("^0+(?!$)", "");
+                String bValue = bDigits.replaceFirst("^0+(?!$)", "");
+                int compared = Integer.compare(aValue.length(), bValue.length());
+                if (compared == 0) compared = aValue.compareTo(bValue);
+                if (compared != 0) return compared;
+                compared = Integer.compare(aDigits.length(), bDigits.length());
+                if (compared != 0) return compared;
+                i = aEnd;
+                j = bEnd;
+            } else {
+                int compared = Character.compare(Character.toLowerCase(a), Character.toLowerCase(b));
+                if (compared != 0) return compared;
+                i++;
+                j++;
+            }
+        }
+        int compared = Integer.compare(left.length() - i, right.length() - j);
+        return compared != 0 ? compared : left.compareToIgnoreCase(right);
+    }
 }
